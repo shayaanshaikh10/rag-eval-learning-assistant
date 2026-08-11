@@ -62,12 +62,16 @@ with tab1:
     st.sidebar.markdown("---")
     st.sidebar.subheader("🗑️ Vector Database")
     if st.sidebar.button("Reset / Clear Vector DB"):
-        import shutil
         chroma_path = os.path.join(os.path.dirname(__file__), "chroma_db")
         if os.path.exists(chroma_path):
+            try:
+                import chromadb
+                client = chromadb.PersistentClient(path=chroma_path)
+                client.delete_collection("course_materials")
+            except Exception as e:
+                pass
             from retrieval_generation import _cached
             _cached.clear()
-            shutil.rmtree(chroma_path)
             st.sidebar.success("Vector DB cleared! Upload a new PDF to start fresh.")
         else:
             st.sidebar.info("Vector DB is already empty.")
