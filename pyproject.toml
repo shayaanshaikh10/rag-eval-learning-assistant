@@ -16,4 +16,5 @@ dependencies = [
     "ragas>=0.4.3",
     "sentence-transformers>=5.6.1",
     "streamlit>=1.61.0",
+    "torchvision>=0.28.0",
 ]

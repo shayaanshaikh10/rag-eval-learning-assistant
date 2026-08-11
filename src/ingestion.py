@@ -10,14 +10,22 @@ CHROMA_DB_DIR = os.path.join(BASE_DIR, "chroma_db")
 DATA_DIR = os.path.join(BASE_DIR, "data")
 
 def extract_text_from_pdf(pdf_path: str) -> str:
-    """Extracts text from a given PDF file using pdfplumber."""
+    """Extracts text from a given PDF file using pdfplumber with fallback handling."""
+    if not os.path.exists(pdf_path) or os.path.getsize(pdf_path) == 0:
+        print(f"[WARNING] {pdf_path} is empty (0 bytes) or does not exist. Skipping.")
+        return ""
+        
     print(f"Extracting text from {pdf_path}...")
     text = ""
-    with pdfplumber.open(pdf_path) as pdf:
-        for i, page in enumerate(pdf.pages):
-            page_text = page.extract_text()
-            if page_text:
-                text += f"\n--- Page {i+1} ---\n" + page_text
+    try:
+        with pdfplumber.open(pdf_path) as pdf:
+            for i, page in enumerate(pdf.pages):
+                page_text = page.extract_text()
+                if page_text:
+                    text += f"\n--- Page {i+1} ---\n" + page_text
+    except Exception as e:
+        print(f"[ERROR] Error reading PDF {pdf_path}: {e}")
+        return ""
     return text
 
 def chunk_text(text: str, chunk_size: int = 1000, chunk_overlap: int = 200) -> list:
@@ -54,15 +62,38 @@ def ingest_pdf(pdf_path: str, collection_name: str = "course_materials"):
         print(f"Error: {pdf_path} does not exist.")
         return
     text = extract_text_from_pdf(pdf_path)
+    if not text.strip():
+        print(f"[WARNING] No text extracted from {pdf_path}. Skipping storage.")
+        return
     chunks = chunk_text(text)
     store_in_chromadb(chunks, collection_name)
+
+def ingest_all_pdfs_in_data():
+    """Finds and ingests all PDF files in the data directory."""
+    if not os.path.exists(DATA_DIR):
+        print(f"Data directory not found: {DATA_DIR}")
+        return
+    
+    pdf_files = [f for f in os.listdir(DATA_DIR) if f.lower().endswith(".pdf")]
+    if not pdf_files:
+        print(f"No PDF files found in {DATA_DIR}")
+        return
+    
+    print(f"Found {len(pdf_files)} PDF(s) in data directory:")
+    for pdf_file in pdf_files:
+        full_path = os.path.join(DATA_DIR, pdf_file)
+        print(f"\nProcessing: {pdf_file}")
+        ingest_pdf(full_path)
 
 if __name__ == "__main__":
     import sys
     if len(sys.argv) > 1:
-        pdf_file = sys.argv[1]
+        target = sys.argv[1]
+        if os.path.isfile(target):
+            ingest_pdf(target)
+        elif target == "--all":
+            ingest_all_pdfs_in_data()
+        else:
+            print(f"File not found: {target}")
     else:
-        # Default fallback
-        pdf_file = os.path.join(DATA_DIR, "sample_lecture.pdf")
-        
-    ingest_pdf(pdf_file)
+        ingest_all_pdfs_in_data()

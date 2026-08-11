@@ -31,9 +31,45 @@ with tab1:
                         st.markdown(f"**Chunk {i+1}:**")
                         st.info(chunk)
 
-    # Sidebar toggle for context
-    st.sidebar.title("Settings")
+    # Sidebar settings & file uploader
+    st.sidebar.title("⚙️ Settings & Data")
     st.session_state.show_context = st.sidebar.checkbox("Show Retrieved Chunks", value=True)
+
+    st.sidebar.markdown("---")
+    st.sidebar.subheader("📄 Upload & Ingest Material")
+    uploaded_file = st.sidebar.file_uploader("Upload a Course PDF", type=["pdf"])
+    
+    if uploaded_file is not None:
+        save_path = os.path.join(os.path.dirname(__file__), "data", uploaded_file.name)
+        if st.sidebar.button("Process & Ingest PDF"):
+            with st.sidebar.status("Ingesting PDF...", expanded=True) as status:
+                with open(save_path, "wb") as f:
+                    f.write(uploaded_file.getbuffer())
+                st.write(f"Saved to `data/{uploaded_file.name}`")
+                
+                # Import and run ingestion
+                from ingestion import ingest_pdf
+                ingest_pdf(save_path)
+                
+                # Clear cached retriever to pick up new documents
+                from retrieval_generation import _cached
+                _cached.pop("retriever_course_materials_4", None)
+                
+                status.update(label="Ingestion Complete! 🎉", state="complete")
+            st.sidebar.success(f"Ingested `{uploaded_file.name}` into ChromaDB!")
+
+    st.sidebar.markdown("---")
+    st.sidebar.subheader("🗑️ Vector Database")
+    if st.sidebar.button("Reset / Clear Vector DB"):
+        import shutil
+        chroma_path = os.path.join(os.path.dirname(__file__), "chroma_db")
+        if os.path.exists(chroma_path):
+            from retrieval_generation import _cached
+            _cached.clear()
+            shutil.rmtree(chroma_path)
+            st.sidebar.success("Vector DB cleared! Upload a new PDF to start fresh.")
+        else:
+            st.sidebar.info("Vector DB is already empty.")
 
     # React to user input
     if prompt := st.chat_input("What is this course about?"):
