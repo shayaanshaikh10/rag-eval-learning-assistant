@@ -54,9 +54,9 @@ def get_retriever(collection_name: str = "course_materials", k: int = 4):
         _cached[cache_key] = db.as_retriever(search_kwargs={"k": k})
     return _cached[cache_key]
 
-def answer_question(question: str) -> dict:
+def answer_question(question: str, k: int = 4) -> dict:
     """Retrieves context and generates an answer, strictly grounded in the context."""
-    retriever = get_retriever()
+    retriever = get_retriever(k=k)
     llm = get_llm()
     
     docs = retriever.invoke(question)

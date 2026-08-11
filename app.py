@@ -34,6 +34,7 @@ with tab1:
     # Sidebar settings & file uploader
     st.sidebar.title("⚙️ Settings & Data")
     st.session_state.show_context = st.sidebar.checkbox("Show Retrieved Chunks", value=True)
+    top_k = st.sidebar.slider("Retriever Top-K Chunks", min_value=1, max_value=10, value=4, help="Number of top relevant chunks to pull from vector DB")
 
     st.sidebar.markdown("---")
     st.sidebar.subheader("📄 Upload & Ingest Material")
@@ -53,7 +54,7 @@ with tab1:
                 
                 # Clear cached retriever to pick up new documents
                 from retrieval_generation import _cached
-                _cached.pop("retriever_course_materials_4", None)
+                _cached.clear()
                 
                 status.update(label="Ingestion Complete! 🎉", state="complete")
             st.sidebar.success(f"Ingested `{uploaded_file.name}` into ChromaDB!")
@@ -83,16 +84,16 @@ with tab1:
             message_placeholder = st.empty()
             with st.spinner("Searching for answers..."):
                 try:
-                    result = answer_question(prompt)
+                    result = answer_question(prompt, k=top_k)
                     answer = result["answer"]
                     context_chunks = result["context_chunks"]
                     
                     message_placeholder.markdown(answer)
                     
                     if st.session_state.show_context:
-                        with st.expander("Retrieved Context Chunks"):
+                        with st.expander(f"Retrieved Context Chunks ({len(context_chunks)} Top Matches)"):
                             for i, chunk in enumerate(context_chunks):
-                                st.markdown(f"**Chunk {i+1}:**")
+                                st.markdown(f"**Retrieved Snippet {i+1} of {len(context_chunks)}:**")
                                 st.info(chunk)
                                 
                     st.session_state.messages.append({
